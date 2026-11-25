@@ -101,6 +101,12 @@ test('Korean counters use compact numeral forms in totals and calendar labels', 
 });
 
 for (const [language, photoCounts, datePrefix, progress] of [
+  ['ru', ['0 снимков', '1 снимок', '2 снимка'], 'Отмеченные даты в новом календаре:',
+    (count, bytes) => `Снимки: 0/${count} · 0 / ${bytes} Б`],
+  ['de', ['0 Fotos', '1 Foto', '2 Fotos'], 'Markierte Tage im neuen Kalender:',
+    (count, bytes) => `Fotos: 0 von ${count} · 0 / ${bytes} Byte`],
+  ['es', ['0 fotos', '1 foto', '2 fotos'], 'Fechas marcadas en el nuevo calendario:',
+    (count, bytes) => `Fotos: 0/${count} · 0 / ${bytes} B`],
   ['pt', ['0 foto', '1 foto', '2 fotos'], 'Datas marcadas no novo calendário:',
     (count, bytes) => `Fotos: 0/${count} · Bytes: 0/${bytes}`],
   ['nl', ['0 foto’s', '1 foto', '2 foto’s'], 'Aantal gemarkeerde datums in de nieuwe kalender:',
@@ -127,6 +133,30 @@ for (const [language, photoCounts, datePrefix, progress] of [
     }
   });
 }
+
+test('Russian, German and Spanish diagnostics distinguish received blocks from expected blocks', () => {
+  for (const [language, message] of [
+    ['ru', (received, total) => `изображение неполное. Получено блоков: ${received} из ${total}.`],
+    ['de', (received, total) => `unvollständiges Bild (empfangene Blöcke: ${received} von ${total}).`],
+    ['es', (received, total) => `imagen incompleta (bloques recibidos: ${received} de ${total}).`],
+  ]) {
+    setLanguage(language, { persist: false });
+    for (const [received, total] of [[0, 1], [1, 3], [2, 3]]) {
+      assert.equal(String(tr('truncated image: received {0} of {1} blocks.', received, total)), message(received, total));
+    }
+  }
+});
+
+test('Russian and Spanish transfer logs handle empty and short replies', () => {
+  for (const count of [0, 1, 2, 21]) {
+    setLanguage('ru', { persist: false });
+    assert.equal(String(tr('{0} bytes received', count)), `Получено: ${count} Б`);
+    assert.equal(String(tr('Command {0}, reply {1} bytes: {2}', '03', count, '…')), `Команда 03, ответ (${count} Б): …`);
+    setLanguage('es', { persist: false });
+    assert.equal(String(tr('{0} bytes received', count)), `Bytes recibidos: ${count}`);
+    assert.equal(String(tr('Command {0}, reply {1} bytes: {2}', '03', count, '…')), `Orden 03, respuesta de ${count} B: …`);
+  }
+});
 
 test('French transfer messages handle finished photos, truncated blocks and short byte counts', () => {
   setLanguage('fr', { persist: false });

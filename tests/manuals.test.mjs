@@ -133,6 +133,25 @@ test('the Russian module 2411 guide distinguishes the receive menu from receive 
   assert.match(source, /возвращаются в меню приёма из шага 3\. Чтобы снова включить ожидание снимка, нажмите F, как в шаге 4\./);
 });
 
+test('Russian watch guides retain the display labels and the model-specific stopwatch ranges', () => {
+  const mono = readFileSync(new URL('wqv2-ru.html', root), 'utf8');
+  assert.match(mono, /<p>3\. Нажмите кнопку «E»[^<]*RECEIVE/);
+  assert.match(mono, /<p>7\.[^<]*YES[^<]*NO[^<]*«F»\.<\/p>/);
+  assert.match(mono, /сообщение TMR/);
+  assert.doesNotMatch(mono, /RKCEIVE|ТМR|NО|Поcлe/);
+  assert.match(mono, /23 часа 59 минут 59,99 секунды/);
+
+  const colour = readFileSync(new URL('wqv3-ru.html', root), 'utf8');
+  assert.match(colour, /Проверка будильника<\/h3>\s*<p>[^<]*кнопку «C»/);
+  const stopwatch = colour.split('>Режим Секундомера</h2>')[1].split('<h2')[0];
+  assert.match(stopwatch, /23 часа 59 минут 59,9 секунды/);
+  assert.match(stopwatch, /Измерение времени продолжается, даже если Вы выйдете из режима секундомера\./);
+  assert.equal([...stopwatch.matchAll(/<figure\b/g)].length, 2);
+  const wakingHeadings = catalog.find(entry => entry.id === 'wqv3-ru').headings;
+  assert.ok(wakingHeadings.some(heading => heading.text === 'Об «экране пробуждения»'));
+  assert.ok(!wakingHeadings.some(heading => heading.text === 'пробуждения»'));
+});
+
 test('Russian guides distinguish opening a confirmation from confirming deletion or formatting', () => {
   const cases = [
     ['wqv2', 6, [4, 6], null],
