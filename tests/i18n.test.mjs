@@ -89,6 +89,36 @@ test('Japanese counters join the number and suffix without English spacing or pl
   assert.equal(String(quantity(3, 'dates')), '3件');
 });
 
+test('Korean counters use compact numeral forms in totals and calendar labels', () => {
+  setLanguage('ko', { persist: false });
+  assert.equal(String(quantity(0, 'drivers')), '0개');
+  assert.equal(String(quantity(1, 'photos')), '1장');
+  assert.equal(String(quantity(2, 'days')), '2일');
+  assert.equal(String(quantity(3, 'files')), '3개');
+  assert.equal(String(quantity(0, 'dates')), '0건');
+  assert.equal(String(tr('{0} in {1}', quantity(2, 'days'), 2026)), '2026년: 2일');
+});
+
+for (const [language, photoCounts, photoLabel, dateLabel] of [
+  ['pt', ['0 foto', '1 foto', '2 fotos'], 'Fotos', 'Datas marcadas no novo calendário'],
+  ['nl', ['0 foto’s', '1 foto', '2 foto’s'], 'Foto’s', 'Aantal gemarkeerde datums in de nieuwe kalender'],
+]) {
+  test(`${language} calendar and transfer totals handle zero, one and multiple items`, () => {
+    setLanguage(language, { persist: false });
+    const modelPrompt = "Replace the calendar on {0} for 2000–2039?\n\nThe new calendar has {1} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
+    const watchPrompt = "Replace all holiday marks on the watch for 2000–2039?\n\nThe new calendar has {0} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
+    for (const count of [0, 1, 2]) {
+      assert.equal(String(quantity(count, 'photos')), photoCounts[count]);
+      const markedDates = `${dateLabel}: ${count}.`;
+      assert.ok(String(tr(modelPrompt, 'WQV-3', count)).includes(markedDates));
+      assert.ok(String(tr(watchPrompt, count)).includes(markedDates));
+      const bytes = count * 7229;
+      assert.equal(String(tr('{0} of {1} photos · {2} / {3} bytes', 0, count, 0, bytes)),
+        `${photoLabel}: 0/${count} · Bytes: 0/${bytes}`);
+    }
+  });
+}
+
 test('dates and numbers follow the selected display language', () => {
   const date = new Date(Date.UTC(2026, 9, 20));
   assert.equal(date.toLocaleString(locale(), { month: 'long', timeZone: 'UTC' }), 'October');
