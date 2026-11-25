@@ -10,6 +10,7 @@ import { spanish } from '../dist/translations-es.mjs';
 import { extendedTranslations } from '../dist/translations-extended.mjs';
 import { finnish } from '../dist/translations-fi.mjs';
 import { clockPayload } from '../dist/calendar.mjs';
+import { normalizeWatchJPEG } from '../dist/jpeg.mjs';
 
 afterEach(() => setLanguage('en', { persist: false }));
 
@@ -99,9 +100,17 @@ test('Korean counters use compact numeral forms in totals and calendar labels', 
   assert.equal(String(tr('{0} in {1}', quantity(2, 'days'), 2026)), '2026년: 2일');
 });
 
-for (const [language, photoCounts, photoLabel, dateLabel] of [
-  ['pt', ['0 foto', '1 foto', '2 fotos'], 'Fotos', 'Datas marcadas no novo calendário'],
-  ['nl', ['0 foto’s', '1 foto', '2 foto’s'], 'Foto’s', 'Aantal gemarkeerde datums in de nieuwe kalender'],
+for (const [language, photoCounts, datePrefix, progress] of [
+  ['pt', ['0 foto', '1 foto', '2 fotos'], 'Datas marcadas no novo calendário:',
+    (count, bytes) => `Fotos: 0/${count} · Bytes: 0/${bytes}`],
+  ['nl', ['0 foto’s', '1 foto', '2 foto’s'], 'Aantal gemarkeerde datums in de nieuwe kalender:',
+    (count, bytes) => `Foto’s: 0/${count} · Bytes: 0/${bytes}`],
+  ['sv', ['0 foton', '1 foto', '2 foton'], 'Antal markerade datum i den nya kalendern:',
+    (count, bytes) => `Bilder: 0/${count} · 0 / ${bytes} byte`],
+  ['fr', ['0 photo', '1 photo', '2 photos'], 'Dates marquées dans le nouveau calendrier\u00a0:',
+    (count, bytes) => `Photos\u00a0: 0/${count} · 0 / ${bytes}\u00a0o`],
+  ['it', ['0 foto', '1 foto', '2 foto'], 'Date contrassegnate nel nuovo calendario:',
+    (count, bytes) => `0 foto di ${count} · 0 / ${bytes} byte`],
 ]) {
   test(`${language} calendar and transfer totals handle zero, one and multiple items`, () => {
     setLanguage(language, { persist: false });
@@ -109,15 +118,57 @@ for (const [language, photoCounts, photoLabel, dateLabel] of [
     const watchPrompt = "Replace all holiday marks on the watch for 2000–2039?\n\nThe new calendar has {0} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
     for (const count of [0, 1, 2]) {
       assert.equal(String(quantity(count, 'photos')), photoCounts[count]);
-      const markedDates = `${dateLabel}: ${count}.`;
+      const markedDates = `${datePrefix} ${count}.`;
       assert.ok(String(tr(modelPrompt, 'WQV-3', count)).includes(markedDates));
       assert.ok(String(tr(watchPrompt, count)).includes(markedDates));
       const bytes = count * 7229;
       assert.equal(String(tr('{0} of {1} photos · {2} / {3} bytes', 0, count, 0, bytes)),
-        `${photoLabel}: 0/${count} · Bytes: 0/${bytes}`);
+        progress(count, bytes));
     }
   });
 }
+
+test('French transfer messages handle finished photos, truncated blocks and short byte counts', () => {
+  setLanguage('fr', { persist: false });
+  assert.equal(String(tr('Ready for {0}: {1}.', 'WQV-3', quantity(1, 'files'))), 'Prêt pour WQV-3\u00a0: 1 fichier.');
+  assert.equal(String(tr('{0} in {1}', quantity(1, 'days'), 2026)), '1 jour en 2026');
+  assert.throws(() => normalizeWatchJPEG(new Uint8Array()), { message: 'JPEG\u00a0: début de fichier non valide.' });
+  for (const count of [0, 1, 2]) {
+    assert.equal(String(tr('{0} of {1} photos · {2} / {3} bytes', count, count, count, count)),
+      `Photos\u00a0: ${count}/${count} · ${count} / ${count}\u00a0o`);
+    assert.equal(String(tr('truncated image: received {0} of {1} blocks.', count, 3)),
+      `image tronquée (blocs reçus\u00a0: ${count}/3).`);
+    assert.equal(String(tr('{0} bytes received', count)), `Octets reçus\u00a0: ${count}`);
+
+    const unit = new RegExp(`${count}\\u00a0o\\b`, 'u');
+    for (const message of [
+      tr('The calendar must contain exactly {0} bytes.', count),
+      tr('All {0} bytes matched when read back.', count),
+      tr('Imported {0} ({1} bytes of JPEG data).', 'archive.bin', count),
+      tr('Photo {0}: {1}, {2}×{3}, {4} bytes.', 1, 'watch.jpg', 176, 144, count),
+      tr('{0} / {1} bytes', 0, count),
+      tr('Command {0}, reply {1} bytes: {2}', '03', count, '00'),
+      tr('Incomplete register reply: {0}, {1}/{2} bytes.', 'ok', 0, count),
+      tr('{0} bytes: {1}', count, '00'),
+      tr('USB OUT: {0}, {1}/{2} bytes.', 'ok', 0, count),
+    ]) assert.match(String(message), unit);
+  }
+});
+
+test('Italian import, calendar and reception messages agree with their counts', () => {
+  setLanguage('it', { persist: false });
+  for (const [count, days, dates] of [[0, '0 giorni', '0 date'], [1, '1 giorno', '1 data'], [2, '2 giorni', '2 date']]) {
+    assert.equal(String(tr('Ready for {0}: {1}.', 'WQV-3', quantity(count, 'files'))),
+      `Tutto pronto per l’invio all’orologio WQV-3: ${count} file.`);
+    assert.equal(String(tr('{0} in {1}', quantity(count, 'days'), 2026)), `${days} nel 2026`);
+    assert.equal(String(quantity(count, 'dates')), dates);
+    assert.equal(String(tr('truncated image: received {0} of {1} blocks.', count, 3)),
+      `immagine troncata (blocchi ricevuti: ${count} su 3).`);
+    assert.equal(String(tr('{0} bytes received', count)), `Byte ricevuti: ${count}`);
+    assert.equal(String(tr('All {0} bytes matched when read back.', count)),
+      `I dati riletti coincidono con quelli inviati (${count} byte).`);
+  }
+});
 
 test('dates and numbers follow the selected display language', () => {
   const date = new Date(Date.UTC(2026, 9, 20));

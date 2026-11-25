@@ -3,7 +3,7 @@ import { tr, LocalizedError } from './i18n.mjs';
 // WQV-3 keeps RST markers but drops DRI when exporting an imported JPEG.
 // Decode coefficients, carry DC predictors across intervals, and encode again
 // with the original Huffman tables. Quantized image coefficients never change.
-const fail = message => { throw new LocalizedError(tr('JPEG: {0}', message)); };
+const fail = message => { throw new LocalizedError(tr('{0}: {1}', 'JPEG', message)); };
 const word = (a, p) => (a[p] << 8) | a[p + 1];
 const join = parts => {
   const out = new Uint8Array(parts.reduce((n, a) => n + a.length, 0)); let p = 0;
