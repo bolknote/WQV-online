@@ -28,12 +28,21 @@ export function setLanguage(next, { storage = browserStorage(), persist = true }
 }
 export function onLanguageChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
 
+function arabicNoun(singular, dual, plural, accusative = singular) {
+  return { zero: singular, one: singular, two: dual, few: plural, many: accusative, other: singular };
+}
+
 const nouns = {
-  drivers: { en: { one: 'driver', other: 'drivers' }, ru: { one: 'драйвер', few: 'драйвера', many: 'драйверов', other: 'драйвера' }, ja: { other: 'ドライバー' }, de: { one: 'Treiber', other: 'Treiber' }, es: { one: 'controlador', other: 'controladores' }, fi: { one: 'ajuri', other: 'ajuria' } },
-  photos: { en: { one: 'photo', other: 'photos' }, ru: { one: 'снимок', few: 'снимка', many: 'снимков', other: 'снимка' }, ja: { other: '枚' }, de: { one: 'Foto', other: 'Fotos' }, es: { one: 'foto', other: 'fotos' }, fi: { one: 'kuva', other: 'kuvaa' } },
-  days: { en: { one: 'day', other: 'days' }, ru: { one: 'день', few: 'дня', many: 'дней', other: 'дня' }, ja: { other: '日' }, de: { one: 'Tag', other: 'Tage' }, es: { one: 'día', other: 'días' }, fi: { one: 'päivä', other: 'päivää' } },
-  files: { en: { one: 'file', other: 'files' }, ru: { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' }, ja: { other: 'ファイル' }, de: { one: 'Datei', other: 'Dateien' }, es: { one: 'archivo', other: 'archivos' }, fi: { one: 'tiedosto', other: 'tiedostoa' } },
-  dates: { en: { one: 'date', other: 'dates' }, ru: { one: 'дата', few: 'даты', many: 'дат', other: 'даты' }, ja: { other: '件' }, de: { one: 'Datum', other: 'Datumsangaben' }, es: { one: 'fecha', other: 'fechas' }, fi: { one: 'päivämäärä', other: 'päivämäärää' } },
+  drivers: { en: { one: 'driver', other: 'drivers' }, ru: { one: 'драйвер', few: 'драйвера', many: 'драйверов', other: 'драйвера' }, ja: { other: 'ドライバー' }, de: { one: 'Treiber', other: 'Treiber' }, es: { one: 'controlador', other: 'controladores' }, fi: { one: 'ajuri', other: 'ajuria' },
+    ar: arabicNoun('برنامج تشغيل', 'برنامجا تشغيل', 'برامج تشغيل') },
+  photos: { en: { one: 'photo', other: 'photos' }, ru: { one: 'снимок', few: 'снимка', many: 'снимков', other: 'снимка' }, ja: { other: '枚' }, de: { one: 'Foto', other: 'Fotos' }, es: { one: 'foto', other: 'fotos' }, fi: { one: 'kuva', other: 'kuvaa' },
+    ar: arabicNoun('صورة', 'صورتان', 'صور') },
+  days: { en: { one: 'day', other: 'days' }, ru: { one: 'день', few: 'дня', many: 'дней', other: 'дня' }, ja: { other: '日' }, de: { one: 'Tag', other: 'Tage' }, es: { one: 'día', other: 'días' }, fi: { one: 'päivä', other: 'päivää' },
+    ar: arabicNoun('يوم', 'يومان', 'أيام', 'يومًا') },
+  files: { en: { one: 'file', other: 'files' }, ru: { one: 'файл', few: 'файла', many: 'файлов', other: 'файла' }, ja: { other: 'ファイル' }, de: { one: 'Datei', other: 'Dateien' }, es: { one: 'archivo', other: 'archivos' }, fi: { one: 'tiedosto', other: 'tiedostoa' },
+    ar: arabicNoun('ملف', 'ملفان', 'ملفات', 'ملفًا') },
+  dates: { en: { one: 'date', other: 'dates' }, ru: { one: 'дата', few: 'даты', many: 'дат', other: 'даты' }, ja: { other: '件' }, de: { one: 'Datum', other: 'Datumsangaben' }, es: { one: 'fecha', other: 'fechas' }, fi: { one: 'päivämäärä', other: 'päivämäärää' },
+    ar: arabicNoun('تاريخ', 'تاريخان', 'تواريخ', 'تاريخًا') },
 };
 const extraNouns = {
   fr: ['pilote/pilotes', 'photo/photos', 'jour/jours', 'fichier/fichiers', 'date/dates'],
@@ -43,12 +52,11 @@ const extraNouns = {
   pt: ['driver/drivers', 'foto/fotos', 'dia/dias', 'arquivo/arquivos', 'data/datas'],
   ko: ['개', '장', '일', '개', '건'],
   'zh-Hant': ['個驅動程式', '張相片', '天', '個檔案', '個日期'],
-  ar: ['برنامج تشغيل/برنامجا تشغيل/برامج تشغيل', 'صورة/صورتان/صور', 'يوم/يومان/أيام', 'ملف/ملفان/ملفات', 'تاريخ/تاريخان/تواريخ'],
 };
 for (const [index, forms] of Object.values(nouns).entries()) {
   for (const [code, words] of Object.entries(extraNouns)) {
-    const [one, other = one, few] = words[index].split('/');
-    forms[code] = code === 'ar' ? { one, two: other, few, other: one } : { one, other };
+    const [one, other = one] = words[index].split('/');
+    forms[code] = { one, other };
   }
 }
 class Message {

@@ -64,6 +64,23 @@ test('Russian counts distinguish one, few, many, and the teen exceptions', () =>
   assert.equal(String(quantity(5, 'files')), '5 файлов');
 });
 
+test('Arabic counters use the base noun at zero and the accusative for counts ending in 11–99', () => {
+  setLanguage('ar', { persist: false });
+  const counts = [0, 1, 2, 3, 11, 101];
+  const expected = {
+    photos: ['٠ صورة', 'صورة', 'صورتان', '٣ صور', '١١ صورة', '١٠١ صورة'],
+    days: ['٠ يوم', 'يوم', 'يومان', '٣ أيام', '١١ يومًا', '١٠١ يوم'],
+    files: ['٠ ملف', 'ملف', 'ملفان', '٣ ملفات', '١١ ملفًا', '١٠١ ملف'],
+    dates: ['٠ تاريخ', 'تاريخ', 'تاريخان', '٣ تواريخ', '١١ تاريخًا', '١٠١ تاريخ'],
+    drivers: ['٠ برنامج تشغيل', 'برنامج تشغيل', 'برنامجا تشغيل', '٣ برامج تشغيل', '١١ برنامج تشغيل', '١٠١ برنامج تشغيل'],
+  };
+  for (const [noun, forms] of Object.entries(expected)) {
+    assert.deepEqual(counts.map(n => String(quantity(n, noun))), forms, noun);
+  }
+  assert.deepEqual([10, 99, 100, 102, 103, 110, 111].map(n => String(quantity(n, 'days'))),
+    ['١٠ أيام', '٩٩ يومًا', '١٠٠ يوم', '١٠٢ يوم', '١٠٣ أيام', '١١٠ أيام', '١١١ يومًا']);
+});
+
 test('Japanese counters join the number and suffix without English spacing or plural forms', () => {
   setLanguage('ja', { persist: false });
   assert.deepEqual([0, 1, 2, 21].map(n => String(quantity(n, 'photos'))), ['0枚', '1枚', '2枚', '21枚']);
