@@ -28,7 +28,7 @@ export class WQVClient {
   const browser = await chromium.launch({ headless: true });
   const errors = [];
   try {
-    for (const language of ['en', 'ru', 'ja']) {
+    for (const language of ['en', 'ru', 'ja', 'zh-Hant']) {
       const context = await browser.newContext({viewport:{width:1366,height:1100}});
       await context.addInitScript(({language,hex}) => {
         localStorage.setItem('wqv-online.language', language);
@@ -52,6 +52,9 @@ export class WQVClient {
       assert.equal(await page.locator('#watch-guide').getAttribute('href'),'./manual.html?model=wqv10');
       await page.locator('#connect').click();
       await page.waitForFunction(()=>!document.querySelector('#read-holidays').disabled);
+      const connectedStatus = await page.locator('#result-detail').innerText();
+      assert.match(connectedStatus, /IR → PC/);
+      assert.match(connectedStatus, /WQV-10/);
       await page.locator('#tab-holidays').click(); await page.locator('#read-holidays').click();
       await page.waitForFunction(()=>!document.querySelector('#holiday-edit').disabled);
       assert.equal(await page.evaluate(()=>window.__expectedModel),10);
@@ -75,7 +78,14 @@ export class WQVClient {
       await page.locator('#tab-photos').click();
       const png = await page.evaluate(()=>{const c=document.createElement('canvas');c.width=176;c.height=144;const x=c.getContext('2d');x.fillStyle='#698d52';x.fillRect(0,0,c.width,c.height);return c.toDataURL('image/png').split(',')[1];});
       await page.locator('#image-files').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-      await page.waitForFunction(()=>document.querySelectorAll('#gallery .thumbnail').length===1);
+      await page.waitForFunction(()=>document.querySelectorAll('#gallery .thumbnail').length===1 &&
+        document.querySelector('.operation-bar').dataset.state==='success');
+      const importStatus = await page.locator('#result-detail').innerText();
+      assert.match(importStatus, /WQV-10/);
+      if (language === 'zh-Hant') {
+        assert.equal(connectedStatus, 'Mock SigmaTel。在 WQV-10 上選擇 IR → PC，再選擇要執行的操作。');
+        assert.equal(importStatus, '已備妥 1 個檔案，可傳送至 WQV-10。');
+      }
       await page.locator('#export-format').selectOption('wqv');
       const exported = page.waitForEvent('download'); await page.locator('#save-image').click();
       const archive = JSON.parse(await fs.readFile(await (await exported).path(),'utf8'));
@@ -84,6 +94,12 @@ export class WQVClient {
       await page.locator('.program-icon[href="./wqv3.html"]').click(); await page.waitForLoadState('networkidle');
       assert.equal(await page.locator('#gallery .thumbnail').count(),0);
       await page.locator('#tab-holidays').click(); assert.equal(await page.locator('.calendar-colour-choice').isVisible(),false);
+      if (language === 'zh-Hant') {
+        assert.equal(await page.locator('#preview').getAttribute('alt'), '已選取的相片');
+        await page.locator('[data-mode="others"]').click();
+        await page.waitForFunction(()=>document.querySelector('[data-mode="others"]').getAttribute('aria-pressed')==='true');
+        assert.equal(await page.locator('#mode-description').innerText(), '每次連線只能傳輸一張相片');
+      }
       await page.locator('.window-close:visible').click(); await page.waitForURL(base);
       await page.locator('.program-icon[href="./wqv3.html?model=wqv10"]').click(); await page.waitForLoadState('networkidle');
       assert.equal(await page.locator('#gallery .thumbnail').count(),1);
@@ -93,6 +109,6 @@ export class WQVClient {
       assert.match(await page.locator('#calendar-grid [data-day="2"]').getAttribute('class'),/date-red/);
       await context.close();
     }
-    assert.deepEqual(errors,[]); console.log('WQV-10: three languages, model identity, colour editing, backup/write/readback and separate persisted albums passed.');
+    assert.deepEqual(errors,[]); console.log('WQV-10: four languages, model identity, colour editing, backup/write/readback and separate persisted albums passed.');
   } finally {await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

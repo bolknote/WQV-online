@@ -59,7 +59,7 @@ class Message {
       const category = new Intl.PluralRules(locale()).select(count);
       const word = words[category] || words.other;
       if (language === 'ar' && (category === 'one' || category === 'two')) return word;
-      const separator = ['ja', 'zh-Hant'].includes(language) ? '' : ' ';
+      const separator = language === 'ja' ? '' : ' ';
       return (language === 'ar' ? formatNumber(count) : count) + separator + word;
     }
     const dictionary = translations[language];
