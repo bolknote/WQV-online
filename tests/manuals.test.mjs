@@ -429,6 +429,7 @@ test('Japanese guide text has readable contents, button names and model-specific
   for (const model of ['wqv2','wqv3','wqv10']) {
     const source = readFileSync(new URL(model + '-ja.html', root), 'utf8');
     assert.doesNotMatch(source, /[©®④⑤⑥⑧@€]\s*ボタン|通言|通佶|通偪|時効セット|山謦告|PC転送信時|RECEVE/);
+    assert.doesNotMatch(source, /<p>[^<>。]*(?:のしかた|の使い方|の合わせ方|電源について)[一ー][^<>。]+<\/p>/);
     assert.match(source, /極性（＋と－の向き）/);
     assert.match(source, /精度：平均月差±15秒以内/);
     assert.match(source, /共通機能<\//);
@@ -447,8 +448,17 @@ test('Japanese guide text has readable contents, button names and model-specific
   }
   const mono = readFileSync(new URL('wqv2-ja.html', root), 'utf8');
   assert.match(mono, /Bボタンを押して「SEND」（送信）、またはEボタンを押して「RECEIVE」（受信）を選び、Fボタンを押します/);
+  assert.match(mono, /劇画調撮影は、モノクロ2階調で表現する撮影方法です/);
   assert.match(mono, /1\/100秒単位/);
   const wqv3 = readFileSync(new URL('wqv3-ja.html', root), 'utf8');
+  const transfer = wqv3.split('id="page-17"')[1].split('</section>')[0];
+  const captions = [...transfer.matchAll(/<div>\s*<p>(＜[送受]信の場合＞[^<]+)<\/p>\s*<figure\b[^\n]*?viewBox="([\d.]+) /g)];
+  assert.deepEqual(captions.map(match => match[1]), [
+    '＜送信の場合＞画像選択になります。', '＜受信の場合＞受信待機状態になります。',
+    '＜送信の場合＞画像選択（操作4）に戻ります。', '＜受信の場合＞受信選択（操作3）に戻ります。',
+  ]);
+  // Both printed pages show the sender's diagram to the left of the receiver's.
+  for (const start of [0, 2]) assert.ok(Number(captions[start][2]) < Number(captions[start + 1][2]));
   assert.match(wqv3, /含む16画像のサムネール画面になります/);
   assert.match(wqv3, /Fボタンを押します。→選択画像が大きく表示されます/);
   const stopwatch = wqv3.match(/<h2 id="section-24-3">[\s\S]*?<h2 id="section-24-5">/)[0];

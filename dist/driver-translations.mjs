@@ -90,7 +90,7 @@ const rows = {
   'Remove this driver and its saved source?': ['Удалить драйвер и его сохранённый исходник?', 'ドライバーと保存済みソースを削除しますか？', 'Treiber und gespeicherte Quelle löschen?', '¿Eliminar el controlador y su fuente guardada?', 'Poistetaanko ajuri ja sen tallennettu lähdekoodi?'],
   'Driver removed': ['Драйвер удалён', 'ドライバーを削除しました', 'Treiber entfernt', 'Controlador eliminado', 'Ajuri poistettu'],
   'Choose a C source file first.': ['Сначала выберите C-исходник.', '最初にCソースを選んでください。', 'Zuerst eine C-Quelldatei auswählen.', 'Elija primero un archivo fuente C.', 'Valitse ensin C-lähdetiedosto.'],
-  'Source saved; build did not finish': ['Исходник сохранён; сборка не завершена', 'ソース保存済み、ビルド未完了', 'Quelle gespeichert; Erstellung nicht abgeschlossen', 'Fuente guardada; compilación incompleta', 'Lähdekoodi tallennettu; käännös kesken'],
+  'Source saved; build did not finish': ['Исходник сохранён; сборка не завершена', 'ソースを保存しました。ビルドは完了していません。', 'Quelle gespeichert; Erstellung nicht abgeschlossen', 'Fuente guardada; compilación incompleta', 'Lähdekoodi tallennettu; käännös kesken'],
   "USB Helper": ["Вспомогательная программа", "USB Helper", "USB Helper", "USB Helper", "USB Helper"],
   "How to start USB Helper…": ["Как запустить вспомогательную программу…", "USB Helperの起動方法…", "USB Helper starten…", "Cómo iniciar USB Helper…", "USB Helperin käynnistäminen…"],
   "Check helper": ["Проверить вспомогательную программу", "Helperを確認", "Helper prüfen", "Comprobar auxiliar", "Tarkista apuohjelma"],
