@@ -1,14 +1,25 @@
 // Storage and USB failure paths. All USB/helper/watch responses are simulated.
 const { chromium } = require(process.env.WQV_PLAYWRIGHT || 'playwright');
-const { test, before, after } = require('node:test');
+const { test: nodeTest, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { saveBrowserFailure } = require('./support/failure.cjs');
 const repo = path.resolve(__dirname, '../..');
 const url = new URL('wqv3.html', process.env.WQV_APP_URL || 'http://127.0.0.1:8765/').href;
 let browser;
 before(async () => { browser = await chromium.launch({ headless: true }); });
 after(async () => { await browser?.close(); });
+
+function test(name, run) {
+  return nodeTest(name, async t => {
+    try { await run(t); }
+    catch (error) {
+      await saveBrowserFailure(browser, process.env.WQV_BROWSER_ARTIFACTS, name, error);
+      throw error;
+    }
+  });
+}
 
 function mockHelper() {
   const usb = new EventTarget();

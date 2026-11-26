@@ -3,6 +3,7 @@ const { chromium } = require(process.env.WQV_PLAYWRIGHT || 'playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
+const { saveBrowserFailure } = require('./support/failure.cjs');
 const base = process.env.WQV_APP_URL || 'http://127.0.0.1:8765/';
 const output = process.env.WQV_BROWSER_ARTIFACTS || path.join(require('node:os').tmpdir(), 'wqv-spanish-finnish-browser');
 
@@ -125,5 +126,8 @@ const output = process.env.WQV_BROWSER_ARTIFACTS || path.join(require('node:os')
     }
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ status: 'passed', checked, newManualPages: 42, errors, hardwareUSBUsed: false }, null, 2));
+  } catch (error) {
+    await saveBrowserFailure(browser, output, 'spanish-finnish', error);
+    throw error;
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

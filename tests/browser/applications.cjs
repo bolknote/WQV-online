@@ -3,6 +3,7 @@ const {chromium}=require(process.env.WQV_PLAYWRIGHT || 'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
 const path=require('node:path');
+const {saveBrowserFailure}=require('./support/failure.cjs');
 const base=new URL('./',process.env.WQV_APP_URL || 'http://127.0.0.1:8765/').href;
 const output=process.env.WQV_BROWSER_ARTIFACTS || path.join(require('node:os').tmpdir(),'wqv-applications-browser');
 
@@ -239,5 +240,6 @@ if(require.main===module)(async()=>{
     }
     assert.deepEqual(errors,[]);await fs.writeFile(output+'/ui-report.json',JSON.stringify({status:'passed',checks,errors,hardwareUSBUsed:false},null,2));
     console.log(JSON.stringify({status:'passed',checks,errors,hardwareUSBUsed:false},null,2));
-  }finally{await browser.close();}
+  }catch(error){await saveBrowserFailure(browser,output,'applications',error);throw error;}
+  finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
