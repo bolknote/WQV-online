@@ -237,7 +237,7 @@ export class WQVClient {
         this.rxCredits--; const controls = data[3];
         if (data.length < 4 + controls) throw new LocalizedError(tr("Truncated IrCOMM control bytes."));
         const payload = data.slice(4 + controls); packets.push(payload); stream = concat(stream, payload);
-        this.progress(tr("Receiving photo"), tr("{0} bytes received", stream.length), null);
+        this.progress(tr("Receiving photo"), tr("Bytes received: {0}", stream.length), null);
       }
       if (stream.length > LIMIT) throw new LocalizedError(tr("The photo exceeds the size limit."));
       let complete = false;

@@ -752,7 +752,7 @@ $('read-holidays').addEventListener('click', async () => {
 $('send-holidays').addEventListener('click', async () => {
   if (!S.calendar || S.active) return;
   const desired = new Calendar(S.calendar.raw);
-  if (!await showDialog(tr("Write calendar"), tr("Replace the calendar on {0} for 2000–2039?\n\nThe new calendar has {1} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.", profile.name, desired.count()), tr("Write"), true)) return;
+  if (!await showDialog(tr("Write calendar"), tr("Replace the calendar on {0} for 2000–2039?\n\nMarked dates in the new calendar: {1}. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.", profile.name, desired.count()), tr("Write"), true)) return;
   await run(async signal => {
     const client = await ensureClient(signal); result('working', tr("Backing up calendar"), tr("Reading the original holiday marks before writing."));
     const original = await client.control(b(9)); await saveHolidayBackup(original, { required: true });

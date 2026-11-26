@@ -101,6 +101,10 @@ test('Korean counters use compact numeral forms in totals and calendar labels', 
 });
 
 for (const [language, photoCounts, datePrefix, progress] of [
+  ['en', ['0 photos', '1 photo', '2 photos'], 'Marked dates in the new calendar:',
+    (count, bytes) => `Photos: 0/${count} · Bytes: 0/${bytes}`],
+  ['fi', ['0 kuvaa', '1 kuva', '2 kuvaa'], 'Merkittyjä päivämääriä uudessa kalenterissa:',
+    (count, bytes) => `Kuvat: 0/${count} · Tavut: 0/${bytes}`],
   ['ru', ['0 снимков', '1 снимок', '2 снимка'], 'Отмеченные даты в новом календаре:',
     (count, bytes) => `Снимки: 0/${count} · 0 / ${bytes} Б`],
   ['de', ['0 Fotos', '1 Foto', '2 Fotos'], 'Markierte Tage im neuen Kalender:',
@@ -120,15 +124,15 @@ for (const [language, photoCounts, datePrefix, progress] of [
 ]) {
   test(`${language} calendar and transfer totals handle zero, one and multiple items`, () => {
     setLanguage(language, { persist: false });
-    const modelPrompt = "Replace the calendar on {0} for 2000–2039?\n\nThe new calendar has {1} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
-    const watchPrompt = "Replace all holiday marks on the watch for 2000–2039?\n\nThe new calendar has {0} marked dates. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
+    const modelPrompt = "Replace the calendar on {0} for 2000–2039?\n\nMarked dates in the new calendar: {1}. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
+    const watchPrompt = "Replace all holiday marks on the watch for 2000–2039?\n\nMarked dates in the new calendar: {0}. Other months will change too.\n\nThe watch's current calendar will be read and backed up before writing.";
     for (const count of [0, 1, 2]) {
       assert.equal(String(quantity(count, 'photos')), photoCounts[count]);
       const markedDates = `${datePrefix} ${count}.`;
       assert.ok(String(tr(modelPrompt, 'WQV-3', count)).includes(markedDates));
       assert.ok(String(tr(watchPrompt, count)).includes(markedDates));
       const bytes = count * 7229;
-      assert.equal(String(tr('{0} of {1} photos · {2} / {3} bytes', 0, count, 0, bytes)),
+      assert.equal(String(tr('Photos: {0}/{1} · Bytes: {2}/{3}', 0, count, 0, bytes)),
         progress(count, bytes));
     }
   });
@@ -147,13 +151,17 @@ test('Russian, German and Spanish diagnostics distinguish received blocks from e
   }
 });
 
-test('Russian and Spanish transfer logs handle empty and short replies', () => {
+test('transfer logs handle empty and short replies', () => {
   for (const count of [0, 1, 2, 21]) {
+    for (const [language, label] of [['en', 'Bytes received'], ['fi', 'Vastaanotetut tavut'], ['nl', 'Ontvangen bytes'], ['pt', 'Bytes recebidos']]) {
+      setLanguage(language, { persist: false });
+      assert.equal(String(tr('Bytes received: {0}', count)), `${label}: ${count}`);
+    }
     setLanguage('ru', { persist: false });
-    assert.equal(String(tr('{0} bytes received', count)), `Получено: ${count} Б`);
+    assert.equal(String(tr('Bytes received: {0}', count)), `Получено: ${count} Б`);
     assert.equal(String(tr('Command {0}, reply {1} bytes: {2}', '03', count, '…')), `Команда 03, ответ (${count} Б): …`);
     setLanguage('es', { persist: false });
-    assert.equal(String(tr('{0} bytes received', count)), `Bytes recibidos: ${count}`);
+    assert.equal(String(tr('Bytes received: {0}', count)), `Bytes recibidos: ${count}`);
     assert.equal(String(tr('Command {0}, reply {1} bytes: {2}', '03', count, '…')), `Orden 03, respuesta de ${count} B: …`);
   }
 });
@@ -164,11 +172,11 @@ test('French transfer messages handle finished photos, truncated blocks and shor
   assert.equal(String(tr('{0} in {1}', quantity(1, 'days'), 2026)), '1 jour en 2026');
   assert.throws(() => normalizeWatchJPEG(new Uint8Array()), { message: 'JPEG\u00a0: début de fichier non valide.' });
   for (const count of [0, 1, 2]) {
-    assert.equal(String(tr('{0} of {1} photos · {2} / {3} bytes', count, count, count, count)),
+    assert.equal(String(tr('Photos: {0}/{1} · Bytes: {2}/{3}', count, count, count, count)),
       `Photos\u00a0: ${count}/${count} · ${count} / ${count}\u00a0o`);
     assert.equal(String(tr('truncated image: received {0} of {1} blocks.', count, 3)),
       `image tronquée (blocs reçus\u00a0: ${count}/3).`);
-    assert.equal(String(tr('{0} bytes received', count)), `Octets reçus\u00a0: ${count}`);
+    assert.equal(String(tr('Bytes received: {0}', count)), `Octets reçus\u00a0: ${count}`);
 
     const unit = new RegExp(`${count}\\u00a0o\\b`, 'u');
     for (const message of [
@@ -194,7 +202,7 @@ test('Italian import, calendar and reception messages agree with their counts', 
     assert.equal(String(quantity(count, 'dates')), dates);
     assert.equal(String(tr('truncated image: received {0} of {1} blocks.', count, 3)),
       `immagine troncata (blocchi ricevuti: ${count} su 3).`);
-    assert.equal(String(tr('{0} bytes received', count)), `Byte ricevuti: ${count}`);
+    assert.equal(String(tr('Bytes received: {0}', count)), `Byte ricevuti: ${count}`);
     assert.equal(String(tr('All {0} bytes matched when read back.', count)),
       `I dati riletti coincidono con quelli inviati (${count} byte).`);
   }
@@ -238,10 +246,17 @@ test('blocked persistence still allows switching, and unsupported languages leav
   assert.equal(String(tr('Photo {0}', '{1}<img>')), 'Снимок {1}<img>');
 });
 
-test('translations preserve every message substitution', () => {
-  for (const dictionary of [russian, japanese, german, spanish, finnish, ...Object.values(extendedTranslations)]) for (const [english, translation] of Object.entries(dictionary)) {
-    const placeholders = text => [...text.matchAll(/\{\d+\}/g)].map(match => match[0]).sort();
-    assert.deepEqual(placeholders(translation), placeholders(english), english);
+test('every interface language has the complete catalog and preserves message substitutions', () => {
+  const catalogs = { ru: russian, ja: japanese, de: german, es: spanish, fi: finnish, ...extendedTranslations };
+  const keys = Object.keys(russian).sort();
+  const placeholders = text => [...text.matchAll(/\{\d+\}/g)].map(match => match[0]).sort();
+  assert.deepEqual(Object.keys(catalogs).sort(), languages.filter(code => code !== 'en').sort());
+  for (const [language, dictionary] of Object.entries(catalogs)) {
+    assert.deepEqual(Object.keys(dictionary).sort(), keys, language);
+    for (const [english, translation] of Object.entries(dictionary)) {
+      assert.ok(typeof translation === 'string' && translation.trim(), language + ': ' + english);
+      assert.deepEqual(placeholders(translation), placeholders(english), language + ': ' + english);
+    }
   }
 });
 

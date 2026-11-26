@@ -346,6 +346,17 @@ test('WQV-1/2 reception reports a failed write and can save the same record on a
   await page.reload({ waitUntil: 'networkidle' }); assert.equal(await page.locator('#gallery .thumbnail').count(), 1);
 });
 
+test('the English write confirmation shows one marked date', async t => {
+  const page = await pageFor(t, { protocol: true });
+  await connect(page);
+  await importCalendar(page);
+  await page.locator('#calendar-grid [data-day="5"]').click();
+  await page.locator('#send-holidays').click();
+  assert.match(await page.locator('#dialog-message').innerText(), /Marked dates in the new calendar: 1\./);
+  await page.locator('#dialog-cancel').click();
+  assert.deepEqual(await page.evaluate(() => window.__commands), []);
+});
+
 test('calendar changes need explicit discard before leaving WQV-3 or WQV-10', async t => {
   for (const model of [3, 10]) {
     const page = await pageFor(t);

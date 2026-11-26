@@ -270,7 +270,7 @@ async function read(mode, { clockValue, clockRead = false } = {}) {
         const heading = phaseLabel(phase);
         const received = details.received ?? 0;
         const ratio = phase === 'photos' && details.total ? Math.min(1, received / details.total) : null;
-        const detail = phase === 'photos' && details.total ? tr('{0} of {1} photos · {2} / {3} bytes',
+        const detail = phase === 'photos' && details.total ? tr('Photos: {0}/{1} · Bytes: {2}/{3}',
           details.images ?? 0, details.count, Math.min(received, details.total), details.total) : '';
         Object.assign(S.pending, { heading, detail, ratio }); status('working', heading, detail, ratio);
       },
