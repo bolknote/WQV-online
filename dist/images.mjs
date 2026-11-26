@@ -3,6 +3,7 @@ import { LIMIT, checkWatchJPEG, makeUPF, jpegFromUPF, loadArchive, sha256, packS
 import { normalizeWatchJPEG } from './jpeg.mjs';
 import { swanImage, swanArchiveRecord } from './swan-watch-images.mjs';
 import { watchPhotoDetails } from './wqv3-photo-details.mjs';
+import { checkEncodedRaster, checkRasterSize, unreadableRaster } from './raster-dimensions.mjs';
 
 // WQV-3 exports its 24-byte caption followed by five date bytes in APP2.
 // Other APP2 formats (e.g. ICC profiles) are not watch captions.
@@ -27,28 +28,42 @@ export async function newAlbumImage(image) {
   return readableImage({ ...image, id: crypto.randomUUID() });
 }
 
-export async function prepareRaster(blob, { fit = 'cover', quality = 0.7, rotate = 0 } = {}) {
+function checkImportSize(blob) {
+  if (blob.size > 32 * 1024 * 1024) throw new LocalizedError(tr("Choose a file smaller than 32 MB to import."));
+}
+
+export async function prepareRaster(blob, options = {}) {
+  checkImportSize(blob);
+  return rasterJPEG(blob, new Uint8Array(await blob.arrayBuffer()), options);
+}
+
+async function rasterJPEG(blob, encoded, { fit = 'cover', quality = 0.7, rotate = 0 }) {
+  await checkEncodedRaster(encoded);
   let bitmap;
   try { bitmap = await createImageBitmap(blob); }
-  catch { throw new LocalizedError(tr("The browser could not open this image. Use JPEG, PNG or WebP.")); }
+  catch { throw unreadableRaster(); }
   try {
-    if (bitmap.width * bitmap.height > 100000000) throw new LocalizedError(tr("The image is too large. Resize it before importing."));
-    const source = document.createElement('canvas'), swapped = rotate % 180 !== 0;
-    source.width = swapped ? bitmap.height : bitmap.width; source.height = swapped ? bitmap.width : bitmap.height;
-    const sc = source.getContext('2d'); sc.translate(source.width / 2, source.height / 2); sc.rotate(rotate * Math.PI / 180);
-    sc.drawImage(bitmap, -bitmap.width / 2, -bitmap.height / 2);
+    const { width, height } = bitmap;
+    checkRasterSize(width, height);
     const canvas = document.createElement('canvas'); canvas.width = 176; canvas.height = 144;
-    const ctx = canvas.getContext('2d', { alpha: false }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 176, 144);
-    const scale = (fit === 'contain' ? Math.min : Math.max)(176 / source.width, 144 / source.height);
-    const w = source.width * scale, h = source.height * scale;
-    ctx.drawImage(source, (176 - w) / 2, (144 - h) / 2, w, h);
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new LocalizedError(tr("Could not prepare the JPEG."));
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const swapped = rotate % 180 !== 0;
+    const scaleX = canvas.width / (swapped ? height : width);
+    const scaleY = canvas.height / (swapped ? width : height);
+    const scale = fit === 'contain' ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rotate * Math.PI / 180);
+    ctx.scale(scale, scale);
+    ctx.drawImage(bitmap, -width / 2, -height / 2);
     const blobJPEG = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', Math.min(0.85, Math.max(0.3, quality))));
     if (!blobJPEG) throw new LocalizedError(tr("Could not prepare the JPEG."));
     const jpeg = new Uint8Array(await blobJPEG.arrayBuffer()); checkWatchJPEG(jpeg); return normalizeWatchJPEG(jpeg).jpeg;
   } finally { bitmap.close(); }
 }
 export async function imageFromFile(file, options = {}) {
-  if (file.size > 32 * 1024 * 1024) throw new LocalizedError(tr("Choose a file smaller than 32 MB to import."));
+  checkImportSize(file);
   const extension = file.name.toLowerCase().split('.').at(-1);
   let upf, jpeg, archive = null;
   if (extension === 'bin') return swanImage(new Uint8Array(await file.arrayBuffer()), { filename: file.name, source: 'import', model: options.model ?? 3 });
@@ -64,7 +79,7 @@ export async function imageFromFile(file, options = {}) {
     const original = new Uint8Array(await file.arrayBuffer());
     let compatible = true;
     try { checkWatchJPEG(original); } catch { compatible = false; }
-    jpeg = compatible ? normalizeWatchJPEG(original).jpeg : await prepareRaster(file, options);
+    jpeg = compatible ? normalizeWatchJPEG(original).jpeg : await rasterJPEG(file, original, options);
     upf = makeUPF(jpeg);
   }
   const id = await sha256(jpeg), filename = extension === 'wqv' ? archive.filename || file.name : file.name;

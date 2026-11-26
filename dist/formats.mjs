@@ -124,6 +124,23 @@ export function makeUPF(jpeg, width = 176, height = 144) {
   header.set(concat(be16(width), be16(height)), 304);
   return concat(header, jpeg);
 }
+// Walk length-delimited headers without copying segments or entering the scan data.
+export function* jpegHeaderSegments(jpeg) {
+  if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return;
+  for (let pos = 2; pos + 1 < jpeg.length;) {
+    const start = pos;
+    if (jpeg[pos++] !== 0xff) return;
+    while (jpeg[pos] === 0xff) pos++;
+    const marker = jpeg[pos++];
+    if (marker === 0xda || marker === 0xd9) return;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (pos + 2 > jpeg.length) return;
+    const size = u16(jpeg, pos), end = pos + size;
+    if (size < 2 || end > jpeg.length) return;
+    yield { marker, start, end, data: jpeg.subarray(pos + 2, end) };
+    pos = end;
+  }
+}
 export function jpegInfo(jpeg) {
   if (!starts(jpeg, b(255, 0xd8)) || !equal(jpeg.slice(-2), b(255, 0xd9))) throw new LocalizedError(tr("Expected a complete JPEG file."));
   let pos = 2, found;

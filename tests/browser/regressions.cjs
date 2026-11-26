@@ -123,6 +123,52 @@ async function savedBackup(page) {
   });
 }
 
+test('importing a transparent raster preserves crop, rotation and the white JPEG background', async t => {
+  const page = await pageFor(t);
+  const samples = await page.evaluate(async () => {
+    const { imageFromFile } = await import('./images.mjs');
+    const source = document.createElement('canvas');
+    source.width = 40; source.height = 20;
+    const paint = source.getContext('2d');
+    paint.fillStyle = 'red'; paint.fillRect(0, 0, 15, 20);
+    paint.fillStyle = 'blue'; paint.fillRect(25, 0, 15, 20);
+    const png = await new Promise(resolve => source.toBlob(resolve));
+    const file = new File([png], 'stripes.png', { type: 'image/png' });
+    const target = document.createElement('canvas');
+    target.width = 176; target.height = 144;
+    const ctx = target.getContext('2d', { willReadFrequently: true });
+    async function sample(options, points) {
+      const { jpeg } = await imageFromFile(file, options);
+      const bitmap = await createImageBitmap(new Blob([jpeg], { type: 'image/jpeg' }));
+      ctx.drawImage(bitmap, 0, 0); bitmap.close();
+      return points.map(([x, y]) => Array.from(ctx.getImageData(x, y, 1, 1).data).slice(0, 3));
+    }
+    return [
+      ...await sample({ fit: 'cover' }, [[8, 8], [88, 72], [168, 136]]),
+      ...await sample({ fit: 'contain' }, [[8, 8], [8, 72], [168, 72]]),
+      ...await sample({ fit: 'contain', rotate: 90 }, [[8, 72], [88, 10], [88, 132]]),
+    ];
+  });
+  const red = [255, 0, 0], blue = [0, 0, 255], white = [255, 255, 255];
+  const expected = [red, white, blue, white, red, blue, white, red, blue];
+  samples.forEach((rgb, i) => assert.ok(rgb.every((value, c) => Math.abs(value - expected[i][c]) < 15),
+    `sample ${i}: expected ${expected[i]}, received ${rgb}`));
+});
+
+test('the file picker imports an AVIF sequence and a PNG-backed icon', async t => {
+  const page = await pageFor(t);
+  const { wqv12PNG } = await import('../../dist/wqv12-formats.mjs');
+  const png = wqv12PNG(new Uint8Array(120 * 120));
+  const directory = Buffer.from('00000100010078780000010008000000000016000000', 'hex');
+  directory.writeUInt32LE(png.length, 14);
+  await page.locator('#image-files').setInputFiles([
+    { name: 'sequence.avif', mimeType: 'image/avif', buffer: await fs.readFile(path.join(repo, 'tests/fixtures/raster-sequence.avif')) },
+    { name: 'watch.ico', mimeType: 'image/x-icon', buffer: Buffer.concat([directory, png]) },
+  ]);
+  await page.locator('#gallery .thumbnail').nth(1).waitFor();
+  assert.equal(await page.locator('#gallery .thumbnail').count(), 2);
+});
+
 test('a failed durable backup blocks calendar overwrite; retry saves the original before writing', async t => {
   const page = await pageFor(t, { protocol: true, backupFailure: true });
   await connect(page); await importCalendar(page); await writeCalendar(page);
