@@ -55,6 +55,35 @@ function installUSBModel() {
   };
 }
 
+test('the driver library rejects mismatched reference files and can rebuild once a compiler header is restored', { timeout: 45000 }, async t => {
+  const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.goto(new URL('drivers.html', base).href);
+
+  for (const [file, savedSources] of [
+    ['drivers/usb/serial/pl2303.c', 0],
+    ['drivers/usb/serial/pl2303.h', 0],
+    ['include/uapi/linux/serial_reg.h', 1],
+  ]) {
+    const url = new URL('driver-runtime/corpus/sources/' + file, base).href;
+    await page.context().route(url, async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: Buffer.concat([await response.body(), Buffer.from('\n/* checksum test */\n')]) });
+    });
+    await page.locator('#library-tools [data-driver-action="reference"]').click();
+    await page.locator('#reference-source').selectOption('pl2303');
+    await page.locator('#reference-dialog [data-driver-action="add-reference"]').click();
+    await page.locator('#driver-status-note').filter({ hasText: 'SHA-256 mismatch for ' + file }).waitFor();
+    assert.equal(await page.locator('#driver-rows tr').count(), savedSources);
+    assert.equal(await page.locator('.driver-state[data-build="built"]').count(), 0);
+    await page.context().unroute(url);
+  }
+
+  await page.locator('#library-tools [data-driver-action="build"]').click();
+  await page.locator('.driver-state[data-build="built"]').waitFor();
+  assert.equal(await page.locator('#driver-rows tr').count(), 1);
+});
+
 test('a driver check belongs to its exact source and headers, never a replacement driver', { timeout: 30000 }, async t => {
   const browser = await chromium.launch({ headless: true }); t.after(() => browser.close());
   const page = await browser.newPage(); await page.addInitScript(installUSBModel);

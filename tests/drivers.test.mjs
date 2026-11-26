@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { DRIVER_ABI, identifyDriver, chooseInstalledDriver, matchingDriverIDs, normalizeDriverPath, usbMatchLabels } from '../dist/driver-catalog.mjs';
 import { WebUSBDriverBackend, HelperDriverBackend, DriverUSBError, classifyUSBFailure, usbDescriptorSnapshot } from '../dist/driver-usb.mjs';
 import { DriverWorkerClient } from '../dist/driver-worker-client.mjs';
-import { compileDriver } from '../dist/driver-compiler.mjs';
+import { compileDriver, referenceDriver } from '../dist/driver-compiler.mjs';
+import { makePack } from '../dist/driver-runtime/corpus/packs.mjs';
 import { InstalledDriverAdapter, findInstalledAdapter } from '../dist/installed-adapter.mjs';
 import { driverStore } from '../dist/driver-store.mjs';
 import { encodeFrame } from '../dist/irda.mjs';
@@ -29,6 +30,32 @@ test('distributed Linux sources retain the downloaded hashes and original notice
     assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256, file.localPath);
   }
   assert.match(await fs.readFile(new URL('COPYING', base), 'utf8'), /Version 2, June 1991/);
+});
+
+test('reference imports and compiler packs reject changed bytes in catalogue files', async t => {
+  const base = new URL('../dist/driver-runtime/corpus/', import.meta.url);
+  const manifest = JSON.parse(await fs.readFile(new URL('sources.json', base)));
+  const cases = [
+    [referenceDriver, 'pl2303', 'pl2303'],
+    [referenceDriver, 'pl2303', 'pl2303-header'],
+    [makePack, 'ks959', 'ks959'],
+    [makePack, 'pl2303', 'uart-header'],
+    [makePack, 'mcs7780', 'mcs7780-header'],
+    [makePack, 'ir-usb', 'usb-irda-fixed-header'],
+    [makePack, 'ma620', 'pl2303'],
+  ];
+  for (const [load, profile, key] of cases) {
+    const entry = manifest.files[key];
+    await t.test(`${load.name}(${profile}) checks ${entry.path}`, async t => {
+      const changedURL = new URL(entry.localPath, base).href;
+      t.mock.method(globalThis, 'fetch', async url => {
+        const bytes = await fs.readFile(url);
+        // A UTF-8 BOM changes the file hash but disappears in Response.text().
+        return new Response(url.href === changedURL ? Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes]) : bytes);
+      });
+      await assert.rejects(load(profile), error => error.message.includes('SHA-256') && error.message.includes(entry.path));
+    });
+  }
 });
 
 test('profile identification uses C declarations, not filenames or comments', () => {

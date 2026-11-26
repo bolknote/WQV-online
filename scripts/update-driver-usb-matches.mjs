@@ -2,6 +2,7 @@
 // No USB device is opened. Run: node scripts/update-driver-usb-matches.mjs
 import fs from 'node:fs/promises';
 import { DRIVER_PROFILES } from '../dist/driver-catalog.mjs';
+import { referenceDriver } from '../dist/driver-compiler.mjs';
 import { makePack } from '../dist/driver-runtime/corpus/packs.mjs';
 import { preparePack } from '../dist/driver-runtime/corpus/prepare-pack.mjs';
 import { compileUnit } from '../dist/driver-runtime/corpus/compiler.mjs';
@@ -12,13 +13,9 @@ const read = (path, format) => fs.readFile(new URL(path, base), format);
 const manifest = JSON.parse(await read('sources.json', 'utf8'));
 const log = console.log;
 for (const profile of DRIVER_PROFILES) {
-  const entry = manifest.files[profile.id], files = {};
-  for (const name of entry.dependencies ?? []) {
-    const dependency = manifest.files[name];
-    files[dependency.path.split('/').at(-1)] = await read(dependency.localPath, 'utf8');
-  }
-  const pack = preparePack(await makePack(profile.id, path => read(path, 'utf8')),
-    { source: await read(entry.localPath, 'utf8'), files });
+  const entry = manifest.files[profile.id];
+  const source = await referenceDriver(profile.id, read);
+  const pack = preparePack(await makePack(profile.id, read), source);
   let result;
   try { console.log = () => {}; result = await compileUnit(pack, read); }
   finally { console.log = log; }

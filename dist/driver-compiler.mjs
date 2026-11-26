@@ -1,4 +1,5 @@
 import { DRIVER_ABI, DRIVER_PROFILES } from './driver-catalog.mjs';
+import { openSourceCorpus } from './driver-runtime/corpus/sources.mjs';
 export function compileDriver(record, { signal, progress = () => {}, WorkerClass = globalThis.Worker, timeout = 25000 } = {}) {
   return new Promise((resolve, reject) => {
     signal?.throwIfAborted();
@@ -20,20 +21,16 @@ export function compileDriver(record, { signal, progress = () => {}, WorkerClass
     worker.postMessage({ record });
   });
 }
-export async function referenceDriver(id) {
+export async function referenceDriver(id, readBytes) {
   if (!DRIVER_PROFILES.some(profile => profile.id === id)) throw new Error('Unknown reference driver.');
-  const base = new URL('./driver-runtime/corpus/', import.meta.url);
-  const response = await fetch(new URL('sources.json', base));
-  if (!response.ok) throw new Error('Cannot load the source catalogue.');
-  const manifest = await response.json(), entry = manifest.files[id];
-  const source = await fetch(new URL(entry.localPath, base));
-  if (!source.ok) throw new Error('Cannot load the reference source.');
+  const { manifest, readSource } = await openSourceCorpus(readBytes);
+  const source = await readSource(id);
+  const entry = manifest.files[id];
   const files = {};
   for (const dependency of entry.dependencies ?? []) {
-    const spec = manifest.files[dependency], response = await fetch(new URL(spec.localPath, base));
-    if (!response.ok) throw new Error('Cannot load the reference source: ' + spec.path);
-    files[spec.path.split('/').at(-1)] = await response.text();
+    const text = await readSource(dependency);
+    files[manifest.files[dependency].path.split('/').at(-1)] = text;
   }
-  return { filename: entry.path.split('/').at(-1), source: await source.text(), files,
+  return { filename: entry.path.split('/').at(-1), source, files,
     provenance: { url: entry.url, version: entry.tag || manifest.tag, sha256: entry.sha256 } };
 }

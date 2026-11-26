@@ -54,7 +54,9 @@ export function chooseInstalledDriver(records, device) {
       b.record.updatedAt - a.record.updatedAt)[0] ?? null;
 }
 export async function sourceDigest(source) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source))), n => n.toString(16).padStart(2, '0')).join('');
+  const bytes = typeof source === 'string' ? new TextEncoder().encode(source) : source;
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, '0')).join('');
 }
 export function normalizeDriverPath(path) {
   const clean = path.replaceAll('\\', '/').replace(/^\.\//, '');
